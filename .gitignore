@@ -1,0 +1,25 @@
+# Dependencias
+node_modules/
+
+# Definiciones de la API de Claude Code: no son de este proyecto (esa carpeta
+# ya trae su propio .gitignore con "*").
+.claude-plugin/types/
+
+# Imágenes de revisión y acercamientos de trabajo. Las imágenes finales de cada
+# escena viven en arte/escenas-finales/ y esas sí se suben.
+arte/*.png
+
+# Archivos temporales y del sistema
+*.log
+*.tmp
+*.temp
+*.bak
+*.swp
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Variables de entorno y secretos (este mod no usa ninguno)
+.env
+.env.*

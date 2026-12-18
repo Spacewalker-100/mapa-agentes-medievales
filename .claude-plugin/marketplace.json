@@ -1,0 +1,15 @@
+{
+  "name": "spacewalker-mods",
+  "owner": {
+    "name": "spacewalker-100",
+    "url": "https://github.com/spacewalker-100"
+  },
+  "description": "Mods de Claude Code creados por spacewalker-100.",
+  "plugins": [
+    {
+      "name": "mapa-agentes",
+      "source": "./",
+      "description": "Panel de fantasía oscura junto al chat que muestra el agente principal, las herramientas y los subagentes de la sesión. Solo observa."
+    }
+  ]
+}

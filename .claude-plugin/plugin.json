@@ -1,0 +1,14 @@
+{
+  "name": "mapa-agentes",
+  "version": "1.1.0",
+  "description": "Panel oscuro junto al chat que muestra el agente principal, el uso de herramientas, los subagentes disponibles y en ejecución, y un registro corto de la sesión. Solo observa.",
+  "author": {
+    "name": "spacewalker-100",
+    "url": "https://github.com/spacewalker-100"
+  },
+  "homepage": "https://github.com/spacewalker-100/mapa-agentes-medievales",
+  "repository": "https://github.com/spacewalker-100/mapa-agentes-medievales",
+  "license": "MIT",
+  "keywords": ["mod", "panel", "subagentes", "pixel-art", "fantasía"],
+  "types": "./types/index.d.ts"
+}

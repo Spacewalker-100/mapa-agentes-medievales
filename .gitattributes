@@ -1,0 +1,18 @@
+# Texto: Git detecta los archivos de texto y los guarda siempre con fin de línea LF,
+# también en la copia de trabajo (independiente de core.autocrlf en Windows).
+* text=auto eol=lf
+
+# Tipos de texto del proyecto, declarados de forma explícita
+*.ts       text eol=lf
+*.tsx      text eol=lf
+*.mjs      text eol=lf
+*.js       text eol=lf
+*.json     text eol=lf
+*.md       text eol=lf
+LICENSE    text eol=lf
+.gitignore     text eol=lf
+.gitattributes text eol=lf
+
+# Imágenes: binarias, sin conversión de fin de línea ni diff de texto
+*.png binary
+*.gif binary
