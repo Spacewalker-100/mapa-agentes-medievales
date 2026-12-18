@@ -25,7 +25,9 @@ export type LogRow = { at: number; who: string; what: string }
 export type Demo = { at: number } | null
 // Tamaño del panel (/mapa grande | compacto | mini | auto).
 export type Modo = 'grande' | 'compacto' | 'mini' | 'auto'
-export type Returned = { from: string; what: string; at: number; id: string } | null
+// Avisos de contexto ya emitidos (60% y 80%): cada uno sale una vez hasta que el contexto baje.
+export type Avisos = { u60: boolean; u80: boolean }
+export type Returned ={ from: string; what: string; at: number; id: string } | null
 
 declare module 'claude-code' {
   interface PluginState {
@@ -43,6 +45,8 @@ declare module 'claude-code' {
       errAt: Shaped<number>
       demo: Shaped<Demo>
       modo: Shaped<Modo>
+      avisos: Shaped<Avisos>
+      sim: Shaped<number | null>
     }
   }
 }

@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { Hook, Register } from 'claude-code'
 
-import type { AgentDef, Card, Demo, LogRow, Main, Modo, Returned } from '../types'
+import type { AgentDef, Avisos, Card, Demo, LogRow, Main, Modo, Returned } from '../types'
 
 // Tamaño del panel al abrir una sesión nueva: 'grande', 'compacto', 'mini' o 'auto'.
 // Con /mapa <modo> se cambia durante la sesión; al cerrarla, vuelve a este valor.
@@ -88,6 +88,20 @@ const errAt = atom({ plugin: 'mapa-agentes', key: 'errAt' } as const, 0, { shape
 const demo = atom({ plugin: 'mapa-agentes', key: 'demo' } as const, null as Demo, { shape: 'demo-1' })
 // Modo elegido con /mapa. Vive en el estado de la sesión: una sesión nueva parte de MODO_INICIAL.
 const modo = atom({ plugin: 'mapa-agentes', key: 'modo' } as const, MODO_INICIAL, { shape: 'modo-1' })
+// Avisos de contexto ya emitidos y porcentaje simulado con "/mapa contexto N" (null = el real).
+const avisos = atom({ plugin: 'mapa-agentes', key: 'avisos' } as const, { u60: false, u80: false } as Avisos, { shape: 'avisos-1' })
+const sim = atom({ plugin: 'mapa-agentes', key: 'sim' } as const, null as number | null, { shape: 'sim-1' })
+
+// Ciclo de contexto limpio: el porcentaje se mide contra la ventana de
+// autocompactación (la API la da en context.breakdown.rawMaxTokens; si no, 400000).
+const VENTANA_AUTO = 400000
+const REFRESCO_VENTANA_MS = 30000
+const HISTERESIS = 5 // el aviso se rearma cuando el contexto baja 5 puntos bajo su umbral
+const AVISO_CRONICA = 'La orden pide descanso: usa /guardar'
+const AVISO_ALERTA = 'Contexto 80%: /guardar y luego /clear'
+let ventanaAuto = VENTANA_AUTO
+let ventanaAt = 0
+const abreviar = (n: number) => (n >= 1000 ? `${Math.round(n / 1000)}K` : String(n))
 
 // Toda la paleta vive aquí: cámbiala en este único lugar.
 // Paleta "Ceniza y Brasa": sin verdes, turquesas, celestes ni morados.
@@ -622,11 +636,39 @@ const syncTokens = async ($: Dollar) => {
   )
 }
 
-// El "contexto N%" del agente principal solo se muestra si la API lo entrega
-// (`$.session.usage().context.percent`); si no, queda en null y se omite.
+// Avisos de contexto: a 60% una línea en la crónica y a 80% un toast en la barra.
+// Cada uno sale una sola vez; se rearma cuando el contexto baja (/clear o compactar).
+const avisar = async ($: Dollar, pct: number) => {
+  const a = await read($, avisos)
+  const n: Avisos = {
+    u60: pct >= 60 ? true : pct < 60 - HISTERESIS ? false : a.u60,
+    u80: pct >= 80 ? true : pct < 80 - HISTERESIS ? false : a.u80,
+  }
+  if (n.u60 === a.u60 && n.u80 === a.u80) return
+  await update($, avisos, () => n)
+  if (n.u60 && !a.u60) await note($, 'mapa-agentes', AVISO_CRONICA)
+  if (n.u80 && !a.u80) await $.ui.toast(AVISO_ALERTA, { place: 'bar', key: 'contexto', timeoutMs: 20000 })
+}
+
+// El "contexto N%" del agente principal solo se muestra si la API entrega los
+// tokens (`$.session.usage().context.tokens`); si no, queda en null y se omite.
+// Una sola llamada a usage por ciclo: con breakdown 'summary' (estimación local,
+// sin red) solo cuando toca refrescar la ventana de autocompactación.
 const syncContext = async ($: Dollar) => {
-  const percent = (await $.session.usage()).context.percent ?? null
+  const at = await $.clock.now()
+  const refrescar = at - ventanaAt >= REFRESCO_VENTANA_MS
+  const uso = await $.session.usage(refrescar ? { breakdown: 'summary' } : undefined)
+  if (refrescar) {
+    ventanaAt = at
+    const w = uso.context.breakdown?.rawMaxTokens
+    ventanaAuto = w !== undefined && w > 0 ? w : VENTANA_AUTO
+  }
+  const tokens = uso.context.tokens
+  const real = tokens === undefined ? null : Math.min(100, Math.round((tokens / ventanaAuto) * 100))
+  const simulado = await read($, sim)
+  const percent = simulado ?? real
   if ((await read($, ctx)) !== percent) await update($, ctx, () => percent)
+  await avisar($, percent ?? 0)
 }
 
 const finish = async (
@@ -769,6 +811,22 @@ export const register: Register = on => {
 
       return {
         text: `Demo de Isolde: ${ESTADOS.length} escenas, ${DEMO_STEP_MS / 1000} s cada una. Escribe /mapa demo para detenerla.`,
+      }
+    }
+    // "/mapa contexto N" (0 a 100): simula ese porcentaje para probar los avisos sin
+    // llenar el contexto; "/mapa contexto" sin número vuelve al valor real.
+    const simulacion = e.args.trim().toLowerCase().match(/^contexto(?:\s+(\d{1,3}))?$/)
+    if (simulacion) {
+      const n = simulacion[1] === undefined ? null : Math.min(100, Number(simulacion[1]))
+      await update($, sim, () => n)
+      lastSync = 0 // aplica en el próximo pulso
+      lastDraw = 0
+
+      return {
+        text:
+          n === null
+            ? 'Contexto simulado quitado: se muestra el valor real.'
+            : `Contexto simulado en ${n}%. "/mapa contexto" vuelve al valor real.`,
       }
     }
     // "/mapa grande|compacto|mini|auto": cambia el tamaño (dura hasta cambiarlo o
@@ -1126,7 +1184,8 @@ export const register: Register = on => {
 
     // --- Escena de Isolde: error > celebrando > delegando > según la herramienta
     // (leyendo, ejecutando, trabajando) > pensando > descansando ---
-    let deseado: Estado = 'descansando'
+    // Con 80% de contexto o más, en reposo Isolde "piensa" (el aviso de /guardar).
+    let deseado: Estado = (context ?? 0) >= 80 ? 'pensando' : 'descansando'
     let desde = 0 // inicio de las escenas que se ven una vez (victoria, herida)
     if (errorAt > 0 && now - errorAt < ERROR_MS) {
       deseado = 'error'
@@ -1218,7 +1277,11 @@ export const register: Register = on => {
         </Text>
         {context !== null && (
           <Text color={PALETA.texto} wrap="truncate-end">
-            contexto <Text color={PALETA.principal}>{context}%</Text>
+            contexto{' '}
+            <Text color={context >= 80 ? PALETA.alerta : context >= 60 ? PALETA.destacado : PALETA.principal}>
+              {context}%
+            </Text>{' '}
+            de {abreviar(ventanaAuto)}
           </Text>
         )}
         <Text color={PALETA.tenue} wrap="truncate-end">

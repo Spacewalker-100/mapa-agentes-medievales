@@ -58,6 +58,7 @@ claude --plugin-dir "<ruta-al-mod>"
 - `/mapa mini`: sin escena. Solo una línea con el estado de Isolde (`Isolde · invoca las runas`) y el ARSENAL a todo el ancho.
 - `/mapa auto`: grande mientras no haya escuderos en campaña y compacto mientras haya alguno en marcha. Vuelve a grande 5 segundos después de que regrese el último.
 - `/mapa demo`: Isolde recorre sus 8 escenas, 3 segundos cada una, con el nombre de la escena visible, y tres escuderos de ejemplo parten y regresan. Solo cambia lo que dibuja el panel: no ejecuta herramientas, no lanza agentes y no escribe archivos. Escribe `/mapa demo` de nuevo para detenerla; también se detiene sola al terminar el ciclo.
+- `/mapa contexto N` (0 a 100): simula ese porcentaje de contexto para probar los avisos sin llenarlo de verdad; `/mapa contexto` sin número vuelve al valor real.
 
 ### Tamaños del panel
 
@@ -83,6 +84,8 @@ El panel tiene cinco secciones:
 - **EN CAMPAÑA**: los subagentes en ejecución (hasta 4 tarjetas en el modo grande, más en compacto y mini; los que están en marcha nunca se ocultan).
 - **CRÓNICA**: los últimos 8 eventos en el modo grande (12 en compacto y 16 en mini).
 - **de vuelta al campamento**: se enciende cuando un escudero entrega.
+
+**Aviso de contexto:** el indicador `contexto N% de 400K` mide contra la ventana de autocompactación (400K si la API no la informa). Al 60% pasa a oro y la CRÓNICA anota "La orden pide descanso: usa /guardar"; al 80% pasa a rojo, aparece un aviso en la barra ("Contexto 80%: /guardar y luego /clear") e Isolde se queda "pensando" mientras está en reposo. Cada aviso sale una sola vez y se rearma cuando el contexto baja (después de `/clear` o de compactar). Solo observa: no escribe archivos ni usa la red.
 
 ### Isolde y sus escenas
 
